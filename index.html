@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>سكريبت — إنت بتكلم مين بالظبط؟</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: #0d0d0d; font-family: 'Cairo', sans-serif; padding: 20px 16px 80px; color: #e0e0e0; }
+  .top-bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; padding: 0 2px; }
+  .top-bar .title { font-size: 17px; font-weight: 900; color: #fff; line-height: 1.4; }
+  .top-bar .meta { font-size: 11px; color: #555; font-weight: 600; text-align: left; white-space: nowrap; margin-right: 10px; }
+  .progress-wrap { margin-bottom: 22px; }
+  .progress-info { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .progress-label { font-size: 11px; color: #444; font-weight: 700; }
+  .progress-pct { font-size: 11px; color: #e8ff00; font-weight: 900; }
+  .progress-bar { height: 3px; background: #1e1e1e; border-radius: 10px; overflow: hidden; }
+  .progress-inner { height: 100%; width: 0%; background: linear-gradient(90deg, #e8ff00, #aacc00); border-radius: 10px; transition: width 0.4s ease; }
+  .scene { background: #141414; border: 1px solid #1e1e1e; border-radius: 16px; margin-bottom: 12px; overflow: hidden; transition: border-color 0.25s, opacity 0.25s; }
+  .scene.active { border-color: #e8ff00; }
+  .scene.done { opacity: 0.4; border-color: #1a1a1a; }
+  .scene-header { padding: 13px 16px; display: flex; align-items: center; justify-content: space-between; cursor: pointer; user-select: none; gap: 10px; }
+  .scene-left { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; }
+  .scene-tag { font-size: 10px; font-weight: 900; letter-spacing: 0.8px; padding: 3px 9px; border-radius: 6px; white-space: nowrap; flex-shrink: 0; }
+  .tag-hook  { background: #ff3b3b22; color: #ff5555; }
+  .tag-scene { background: #3b8cff22; color: #5599ff; }
+  .tag-break { background: #ff990022; color: #ffaa33; }
+  .tag-stage { background: #9b59ff22; color: #aa77ff; }
+  .tag-apply { background: #00e5a022; color: #00e5a0; }
+  .tag-outro { background: #9b59ff22; color: #bb88ff; }
+  .scene-title { font-size: 13px; font-weight: 700; color: #bbb; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .scene-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+  .scene-time { font-size: 10px; color: #3a3a3a; font-weight: 700; direction: ltr; }
+  .scene-arrow { font-size: 10px; color: #3a3a3a; transition: transform 0.2s; }
+  .scene.open .scene-arrow { transform: rotate(180deg); }
+  .scene-body { display: none; padding: 4px 16px 16px; border-top: 1px solid #1e1e1e; }
+  .scene.open .scene-body { display: block; }
+  .lines { display: flex; flex-direction: column; gap: 9px; margin-top: 12px; }
+  .line { display: flex; gap: 10px; align-items: flex-start; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: #2a2a2a; margin-top: 8px; flex-shrink: 0; transition: background 0.2s; }
+  .scene.active .dot { background: #e8ff00; }
+  .txt { font-size: 14px; line-height: 1.85; color: #d5d5d5; font-weight: 600; }
+  .txt.pause { color: #3a3a3a; font-size: 12px; font-style: italic; font-weight: 400; }
+  .hl { color: #e8ff00; font-weight: 900; }
+  .funny { color: #ffaa33; font-weight: 700; }
+  .en-block { display: block; direction: ltr; text-align: left; background: #1a1a00; border: 1px solid #e8ff0033; border-radius: 8px; padding: 7px 12px; margin-top: 8px; font-size: 12px; font-weight: 700; color: #e8ff00; letter-spacing: 0.3px; line-height: 1.5; }
+  .quote-block { display: block; direction: ltr; text-align: left; background: #161622; border-right: 3px solid #5599ff; border-radius: 0 8px 8px 0; padding: 10px 14px; margin-top: 10px; font-size: 12px; font-style: italic; color: #8899cc; font-weight: 400; line-height: 1.7; }
+  .quote-block .book-ref { display: block; font-size: 10px; color: #445; margin-top: 5px; font-style: normal; font-weight: 700; }
+  .stage-badge { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #9b59ff44; color: #aa77ff; font-size: 11px; font-weight: 900; padding: 4px 12px; border-radius: 20px; margin-bottom: 10px; margin-top: 8px; background: #9b59ff22; }
+  .bottom-nav { position: fixed; bottom: 0; right: 0; left: 0; background: #0f0f0f; border-top: 1px solid #1e1e1e; padding: 10px 16px; display: flex; align-items: center; gap: 10px; }
+  .btn { flex: 1; padding: 11px; border-radius: 12px; font-family: 'Cairo', sans-serif; font-size: 13px; font-weight: 900; cursor: pointer; border: none; transition: opacity 0.2s; }
+  .btn:disabled { opacity: 0.25; cursor: default; }
+  .btn-prev { background: #1e1e1e; color: #777; }
+  .btn-next { background: #e8ff00; color: #0a0a0a; }
+  .scene-counter { font-size: 12px; color: #444; font-weight: 700; min-width: 44px; text-align: center; }
+  .author { display: flex; justify-content: space-between; align-items: center; background: #111; border-radius: 12px; padding: 10px 16px; margin-top: 20px; }
+  .author .name { font-size: 13px; font-weight: 700; color: #444; }
+  .author .name span { color: #e8ff00; }
+  .author .num { font-size: 12px; font-weight: 700; color: #333; }
+</style>
+</head>
+<body>
+
+<div class="top-bar">
+  <div class="title">إنت بتكلم مين بالظبط؟ 🍕</div>
+  <div class="meta">YouTube / TikTok<br>~5 دقايق</div>
+</div>
+
+<div class="progress-wrap">
+  <div class="progress-info">
+    <span class="progress-label" id="progressLabel">Scene 1 من 10</span>
+    <span class="progress-pct" id="progressPct">10%</span>
+  </div>
+  <div class="progress-bar"><div class="progress-inner" id="progressInner" style="width:10%"></div></div>
+</div>
+
+<div id="scenesWrap">
+
+  <!-- HOOK -->
+  <div class="scene" data-index="0">
+    <div class="scene-header" onclick="toggle(this)">
+      <div class="scene-left"><div class="scene-tag tag-hook">Hook</div><div class="scene-title">البداية</div></div>
+      <div class="scene-right"><div class="scene-time">ث 0←15</div><div class="scene-arrow">▼</div></div>
+    </div>
+    <div class="scene-body">
+      <div class="lines">
+        <div class="line"><div class="dot"></div><div class="txt">تخيل إنك وقفت في الشارع.. وبدأت تتكلم.</div></div>
+        <div class="line"><div class="dot"></div><div class="txt">مش عارف مين قدامك. مش عارف هو محتاج إيه. بس بتتكلم.</div></div>
+        <div class="line"><div class="dot"></div><div class="txt pause">[ وقفة ]</div></div>
+        <div class="line"><div class="dot"></div><div class="txt">ده بالظبط اللي بيعمله <span class="hl">٩٠٪ من الإعلانات</span> في السوق دلوقتي. <span class="funny">😂</span></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCENE 1 -->
+  <div class="scene" data-index="1">
+    <div class="scene-header" onclick="toggle(this)">
+      <div class="scene-left"><div class="scene-tag tag-scene">Scene 1</div><div class="scene-title">الراجل اللي كتابه بـ ٤٠٠ دولار</div></div>
+      <div class="scene-right"><div class="scene-time">ث 15←45</div><div class="scene-arrow">▼</div></div>
+    </div>
+    <div class="scene-body">
+      <div class="lines">
+        <div class="line"><div class="dot"></div><div class="txt">في سنة ١٩٦٦.. واحد اسمه <span class="hl">Eugene Schwartz</span> كتب كتاب.</div></div>
+        <div class="line"><div class="dot"></div><div class="txt">الراجل ده كان بيكتب إعلان واحد.. بـ <span class="hl">مليون دولار مبيعات.</span></div></div>
+        <div class="line"><div class="dot"></div><div class="txt">الكتاب اسمه Breakthrough Advertising — لو دورت عليه على أمازون هتلاقيه بـ <span class="hl">٤٠٠ دولار.</span></div></div>
+        <div class="line"><div class="dot"></div><div class="txt pause">[ وقفة ]</div></div>
+        <div class="line"><div class="dot"></div><div class="txt"><span class="funny">٤٠٠ دولار. لكتاب. مش آيفون. مش لابتوب. كتاب. 😂</span></div></div>
+        <div class="line"><div class="dot"></div><div class="txt">بس الناس بتدفع — لأن فيه جملة واحدة غيّرت تفكير كل مسوّق جاد في الدنيا:
+          <span class="quote-block">"The market is never saturated with a new idea — only with old ones."<span class="book-ref">📖 Breakthrough Advertising — Eugene Schwartz</span></span>
+        </div></div>
+        <div class="line"><div class="dot"></div><div class="txt">يعني السوق مش زحمة من المنتجات — السوق زحمة من <span class="hl">نفس الكلام.</span></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCENE 2 -->
+  <div class="scene" data-index="2">
+    <div class="scene-header" onclick="toggle(this)">
+      <div class="scene-left"><div class="scene-tag tag-scene">Scene 2</div><div class="scene-title">البيتزا وأبو كبير 🍕</div></div>
+      <div class="scene-right"><div class="scene-time">ث 45←75</div><div class="scene-arrow">▼</div></div>
+    </div>
+    <div class="scene-body">
+      <div class="lines">
+        <div class="line"><div class="dot"></div><div class="txt">إنت فاتح محل بيتزا جديد في <span class="hl">أبو كبير — محافظة الشرقية.</span></div></div>
+        <div class="line"><div class="dot"></div><div class="txt pause">[ وقفة ]</div></div>
+        <div class="line"><div class="dot"></div><div class="txt"><span class="funny">لأ مش بضحك. أبو كبير موجودة وناسها بتاكل. 😂</span></div></div>
+        <div class="line"><div class="dot"></div><div class="txt">السؤال: إيه أول إعلان هتعمله؟</div></div>
+        <div class="line"><div class="dot"></div><div class="txt">في ناس كتير هتقول: <span class="funny">"غداً افتتاح محل البيتزا يا جدعان!"</span></div></div>
+        <div class="line"><div class="dot"></div><div class="txt pause">[ نظرة للكاميرا ]</div></div>
+        <div class="line"><div class="dot"></div><div class="txt"><span class="funny">يا عم.. مين يا جدعان؟ 😂</span></div></div>
+        <div class="line"><div class="dot"></div><div class="txt">هنا بالظبط Schwartz قسّم الجمهور لـ <span class="hl">5 مراحل.</span> وأنا هشرحهالك على مثال البيتزا في أبو كبير.</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- STAGE 1 -->
+  <div class="scene" data-index="3">
+    <div class="scene-header" onclick="toggle(this)">
+      <div class="scene-left"><div class="scene-tag tag-stage">مرحلة 1</div><div class="scene-title">Unaware — مش عارف إنه جعان</div></div>
+      <div class="scene-right"><div class="scene-time">ث 75←110</div><div class="scene-arrow">▼</div></div>
+    </div>
+    <div class="scene-body">
+      <div class="stage-badge">🔴 Unaware</div>
+      <div class="lines">
+        <div class="line"><div class="dot"></div><div class="txt">ده الشخص اللي <span class="hl">مش عارف إنه جعان أصلاً.</span></div></div>
+        <div class="line"><div class="dot"></div><div class="txt">مش بيفكر في أكل. شغال أو قاعد على النت بيتفرج على حاجة تانية.</div></div>
+        <div class="line"><div class="dot"></div><div class="txt"><span class="funny">لو كلمته دلوقتي عن البيتزا — هيبص لك بنظرة اللي بتقاطعه في أهم لحظة في حياته. 😂</span></div></div>
+        <div class="line"><div class="dot"></div><div class="txt">إيه الحل؟ مش تبيعله — <span class="hl">تصحّيه.</span></div></div>
+        <div class="line"><div class="dot"></div><div class="txt">إعلانك مش <span class="funny">"بيتزا تحفة!"</span> — إعلانك: <span class="hl">"إمتى آخر مرة اكلت بيتزا صح — مش البلاستيك اللي في كل مكان؟"</span></div></div>
+        <div class="line"><div class="dot"></div><div class="txt pause">[ خليه يحس بالجوع الأول 😂 ]</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- STAGE 2 -->
+  <div class="scene" data-index="4">
+    <div class="scene-header" onclick="toggle(this)">
+      <div class="scene-left"><div class="scene-tag tag-stage">مرحلة 2</div><div class="scene-title">Problem Aware — جعان بس مش عارف ياكل إيه</div></div>
+      <div class="scene-right"><div class="scene-time">ث 110←145</div><div class="scene-arrow">▼</div></div>
+    </div>
+    <div class="scene-body">
+      <div class="stage-badge">🟠 Problem Aware</div>
+      <div class="lines">
+        <div class="line"><div class="dot"></div><div class="txt">محمد دلوقتي <span class="hl">جعان.</span></div></div>
+        <div class="line"><div class="dot"></div><div class="txt">بيقلب في الديليفري — كل حاجة إما بعيدة أو غالية. <span class="funny">أو الصورة مش زي الأكل. 😂</span></div></div>
+        <div class="line"><div class="dot"></div><div class="txt">هنا إنت مش بتبيعله بيتزا. إنت بتقوله: <span class="hl">"أنا فاهم المشكلة."</span></div></div>
+        <div class="line"><div class="dot"></div><div class="txt">إعلانك: <span class="hl">"زهقت من الديليفري اللي بييجي بارد وبـ ١٠٠ جنيه توصيل؟ عندنا كلام."</span></div></div>
+        <div class="line"><div class="dot"></div><div class="txt pause">[ لاحظ — ولا ذكرت بيتزا لحد دلوقتي. ]</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- STAGE 3 -->
+  <div class="scene" data-index="5">
+    <div class="scene-header" onclick="toggle(this)">
+      <div class="scene-left"><div class="scene-tag tag-stage">مرحلة 3</div><div class="scene-title">Solution Aware — قرر يطلب بيتزا</div></div>
+      <div class="scene-right"><div class="scene-time">ث 145←175</div><div class="scene-arrow">▼</div></div>
+    </div>
+    <div class="scene-body">
+      <div class="stage-badge">🟡 Solution Aware</div>
+      <div class="lines">
+        <div class="line"><div class="dot"></div><div class="txt">محمد قرر يطلب بيتزا. بيسرش، بيقارن، بيسأل.</div></div>
+        <div class="line"><div class="dot"></div><div class="txt">هنا إنت موجود — بس لسه مش بتبيع.</div></div>
+        <div class="line"><div class="dot"></div><div class="txt pause">[ وقفة — أيوه. لسه. 😂 ]</div></div>
+        <div class="line"><div class="dot"></div><div class="txt">هنا بتقوله: <span class="hl">"إحنا في أبو كبير — خطوتين منك."</span></div></div>
+        <div class="line"><div class="dot"></div><div class="txt">المكان نفسه ميزة. القرب ميزة. <span class="hl">استخدمها.</span></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- COMIC BREAK -->
+  <div class="scene" data-index="6">
+    <div class="scene-header" onclick="toggle(this)">
+      <div class="scene-left"><div class="scene-tag tag-break">Comic Break</div><div class="scene-title">بيتزا هت vs عصفورة 😂</div></div>
+      <div class="scene-right"><div class="scene-time">ث 175←205</div><div class="scene-arrow">▼</div></div>
+    </div>
+    <div class="scene-body">
+      <div class="lines">
+        <div class="line"><div class="dot"></div><div class="txt"><span class="funny">"أحمد، ده كله تمام — بس إحنا في أبو كبير. في بيتزا هت قريبة!" 😂</span></div></div>
+        <div class="line"><div class="dot"></div><div class="txt pause">[ نظرة للكاميرا ]</div></div>
+        <div class="line"><div class="dot"></div><div class="txt">صح. إنت فاتح محل بيتزا <span class="funny">عصفورة — مالوش أي فروع أخرى. واحذروا التقليد. وربنا يستر على شعب أبو كبير الحبيب. 😂</span></div></div>
+        <div class="line"><div class="dot"></div><div class="txt pause">[ وقفة ]</div></div>
+        <div class="line"><div class="dot"></div><div class="txt">بيتزا هت = الكل عارفها = <span class="hl">Most Aware.</span> إنت = جديد = لسه في المرحلة الأولى.</div></div>
+        <div class="line"><div class="dot"></div><div class="txt">مش هتكلم الناس بنفس الكلام. <span class="hl">ده فرصة — مش مشكلة.</span></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- STAGE 4 -->
+  <div class="scene" data-index="7">
+    <div class="scene-header" onclick="toggle(this)">
+      <div class="scene-left"><div class="scene-tag tag-stage">مرحلة 4</div><div class="scene-title">Product Aware — سمع عنك بس لسه متقناش</div></div>
+      <div class="scene-right"><div class="scene-time">ث 205←235</div><div class="scene-arrow">▼</div></div>
+    </div>
+    <div class="scene-body">
+      <div class="stage-badge">🔵 Product Aware</div>
+      <div class="lines">
+        <div class="line"><div class="dot"></div><div class="txt">محمد سمع عنك. شاف إعلانك. بس لسه متقناش.</div></div>
+        <div class="line"><div class="dot"></div><div class="txt pause">[ وقفة ]</div></div>
+        <div class="line"><div class="dot"></div><div class="txt">هنا مش بتقول <span class="funny">"إحنا الأحسن"</span> — ده بيقوله كل واحد.</div></div>
+        <div class="line"><div class="dot"></div><div class="txt">بتقول: <span class="hl">"عجينة طازة كل يوم الصبح — مش فريزر."</span></div></div>
+        <div class="line"><div class="dot"></div><div class="txt"><span class="hl">Proof. تفاصيل. حاجة ملموسة.</span></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- STAGE 5 -->
+  <div class="scene" data-index="8">
+    <div class="scene-header" onclick="toggle(this)">
+      <div class="scene-left"><div class="scene-tag tag-stage">مرحلة 5</div><div class="scene-title">Most Aware — فاتح محفظته 💸</div></div>
+      <div class="scene-right"><div class="scene-time">ث 235←260</div><div class="scene-arrow">▼</div></div>
+    </div>
+    <div class="scene-body">
+      <div class="stage-badge">🟢 Most Aware</div>
+      <div class="lines">
+        <div class="line"><div class="dot"></div><div class="txt">محمد <span class="hl">فاتح محفظته.</span></div></div>
+        <div class="line"><div class="dot"></div><div class="txt pause">[ وقفة ]</div></div>
+        <div class="line"><div class="dot"></div><div class="txt">مش محتاج تشرحله حاجة. مش محتاج تقنعه.</div></div>
+        <div class="line"><div class="dot"></div><div class="txt">قوله بس: <span class="hl">"اطلب دلوقتي — توصيل مجاني لأول ١٠٠ أوردر."</span></div></div>
+        <div class="line"><div class="dot"></div><div class="txt">وخليه يبدأ.</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- OUTRO -->
+  <div class="scene" data-index="9">
+    <div class="scene-header" onclick="toggle(this)">
+      <div class="scene-left"><div class="scene-tag tag-outro">Outro</div><div class="scene-title">الخلاصة + CTA</div></div>
+      <div class="scene-right"><div class="scene-time">ث 260←300</div><div class="scene-arrow">▼</div></div>
+    </div>
+    <div class="scene-body">
+      <div class="lines">
+        <div class="line"><div class="dot"></div><div class="txt">Schwartz قال جملة تانية:
+          <span class="quote-block">"Copy cannot create desire for a product. It can only channel the desires that already exist."<span class="book-ref">📖 Breakthrough Advertising — Eugene Schwartz</span></span>
+        </div></div>
+        <div class="line"><div class="dot"></div><div class="txt">إنت <span class="hl">مش بتخلق رغبة.</span> إنت بتلاقي الرغبة اللي موجودة في دماغ محمد — وبتوجهها ناحيتك.</div></div>
+        <div class="line"><div class="dot"></div><div class="txt pause">[ وقفة ]</div></div>
+        <div class="line"><div class="dot"></div><div class="txt">ده الفرق بين إعلان بيشتغل — وإعلان بيتحرق.</div></div>
+        <div class="line"><div class="dot"></div><div class="txt"><span class="funny">والفلوس اللي في النيل دي — ممكن تنقذوها. 😂</span></div></div>
+        <div class="line"><div class="dot"></div><div class="txt"><span class="hl">فولو — والفيديو الجاي هنتكلم عن حاجة أخطر من كده.</span></div></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div class="author">
+  <div class="name">أحمد <span>سمير</span></div>
+  <div class="num">Script #03</div>
+</div>
+
+<div style="height:68px"></div>
+
+<div class="bottom-nav">
+  <button class="btn btn-prev" id="btnPrev" onclick="nav(-1)" disabled>السابق</button>
+  <div class="scene-counter" id="counter">1 / 10</div>
+  <button class="btn btn-next" id="btnNext" onclick="nav(1)">التالي ▼</button>
+</div>
+
+<script>
+  const scenes = document.querySelectorAll('.scene');
+  const total = scenes.length;
+  let cur = 0;
+
+  function render() {
+    scenes.forEach((s, i) => {
+      s.classList.remove('active', 'done', 'open');
+      if (i < cur) s.classList.add('done');
+      if (i === cur) s.classList.add('active', 'open');
+    });
+    const pct = Math.round(((cur + 1) / total) * 100);
+    document.getElementById('progressInner').style.width = pct + '%';
+    document.getElementById('progressPct').textContent = pct + '%';
+    document.getElementById('progressLabel').textContent = 'Scene ' + (cur + 1) + ' من ' + total;
+    document.getElementById('counter').textContent = (cur + 1) + ' / ' + total;
+    document.getElementById('btnPrev').disabled = cur === 0;
+    document.getElementById('btnNext').disabled = cur === total - 1;
+    document.getElementById('btnNext').textContent = cur === total - 1 ? '✓ خلصنا' : 'التالي ▼';
+    scenes[cur].scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function nav(dir) {
+    cur = Math.max(0, Math.min(total - 1, cur + dir));
+    render();
+  }
+
+  function toggle(header) {
+    const s = header.closest('.scene');
+    s.classList.toggle('open');
+  }
+
+  render();
+</script>
+</body>
+</html>
